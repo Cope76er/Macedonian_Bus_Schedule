@@ -529,6 +529,47 @@
     color: var(--accent);
     margin-top: 3px;
   }
+  .carrier-pill {
+    display: inline-flex;
+    align-items: center;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #78350f;
+    border-radius: 5px;
+    padding: 1px 7px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .leg-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .leg-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.83rem;
+    color: #1e293b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .leg-num {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .leg-time {
+    font-weight: 700;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+  }
   .conn-strip {
     display: flex;
     flex-wrap: wrap;
@@ -690,11 +731,11 @@
     <div class="sort-inline">
       <label for="sortSelect">Sort:</label>
       <select id="sortSelect">
-        <option value="best_overall" selected>Best / Fastest Overall</option>
+        <option value="duration_asc" selected>Shortest Est. Trip Time</option>
+        <option value="best_overall">Best / Fastest Overall</option>
         <option value="time_asc">Earliest Departure</option>
         <option value="direct_first">Direct / No-Change First</option>
         <option value="gap_asc">Shortest Transfer Gap</option>
-        <option value="duration_asc">Shortest Total Trip Time</option>
         <option value="carrier_asc">Bus Company (A–Z)</option>
       </select>
     </div>
@@ -1507,9 +1548,13 @@ function initBusFinder() {
         return a.depMins - b.depMins;
       }
       if (sortVal === 'duration_asc') {
-        const da = a.totalMins || a.depMins;
-        const db = b.totalMins || b.depMins;
-        return da - db;
+        const infoA = getEstimatedTripInfo(a);
+        const infoB = getEstimatedTripInfo(b);
+        const da = (infoA && typeof infoA.mins === 'number') ? infoA.mins : (a.totalMins || 99999);
+        const db = (infoB && typeof infoB.mins === 'number') ? infoB.mins : (b.totalMins || 99999);
+        if (da !== db) return da - db;
+        if (a.transfers !== b.transfers) return a.transfers - b.transfers;
+        return a.depMins - b.depMins;
       }
       if (sortVal === 'carrier_asc') {
         const cmp = a.carrier.localeCompare(b.carrier, 'mk');
@@ -1705,19 +1750,23 @@ function initBusFinder() {
         const estDirect = getEstimatedTripInfo(item);
         const estDirectStr = estDirect ? (formatDuration(estDirect.mins) || (estDirect.mins + 'm')) : '';
         const estDirectHtml = estDirectStr
-          ? `<div class="time-sub" style="color:var(--accent);font-weight:600;">Est. trip: ${estDirect.isApprox ? '~' : ''}${escapeHtml(estDirectStr)}</div>`
+          ? `<div class="time-sub" style="color:var(--accent);font-weight:700;">Est. trip: ${estDirect.isApprox ? '~' : ''}${escapeHtml(estDirectStr)}</div>`
+          : '';
+        const estArrDirectHtml = (estDirect && typeof item.boardMins === 'number' && isFinite(item.boardMins))
+          ? `<div class="time-sub">Est. arr: ~${escapeHtml(fmtMins(item.boardMins + estDirect.mins))}</div>`
           : '';
 
         return `
           <div class="trip-card">
             <div class="trip-time-box">
               <div class="dep-time">${escapeHtml(item.depTime)}</div>
-              <div class="time-sub">${escapeHtml(s.c)}</div>
               ${estDirectHtml}
+              ${estArrDirectHtml}
             </div>
             <div class="trip-main">
               <div class="route-headline">
                 <span>${escapeHtml(item.displayFrom)} &rarr; ${escapeHtml(item.displayTo)}</span>
+                <span class="carrier-pill">${escapeHtml(s.c)}</span>
                 ${typeBadge}
               </div>
               <div class="route-sub">${viaText}</div>
@@ -1740,10 +1789,10 @@ function initBusFinder() {
           ? `1 Transfer in ${escapeHtml(item.hubs[0])}`
           : `${item.transfers} Transfers via ${escapeHtml(item.hubs.join(', '))}`;
 
-        const legsBreakdown = edges.map((e, i) => {
+        const legsBreakdownHtml = `<div class="leg-list">` + edges.map((e, i) => {
           const tStr = e.isViaBoard ? `~${fmtMins(e.boardMins)}` : e.trip.t;
-          return `Leg ${i + 1}: ${escapeHtml(e.from)}→${escapeHtml(e.to)} (${escapeHtml(e.trip.c)} ${escapeHtml(tStr)})`;
-        }).join(' &bull; ');
+          return `<div class="leg-row"><span class="leg-num">Leg ${i + 1}</span><span class="leg-time">${escapeHtml(tStr)}</span><span>${escapeHtml(e.from)} &rarr; ${escapeHtml(e.to)}</span><span class="carrier-pill">${escapeHtml(e.trip.c)}</span></div>`;
+        }).join('') + `</div>`;
 
         const connChips = [];
         for (let idx = 0; idx < edges.length - 1; idx++) {
@@ -1771,7 +1820,7 @@ function initBusFinder() {
         const estXfer = getEstimatedTripInfo(item);
         const estXferStr = estXfer ? (formatDuration(estXfer.mins) || (estXfer.mins + 'm')) : '';
         const estXferHtml = estXferStr
-          ? `<div class="time-sub" style="color:var(--accent);font-weight:600;">Est. trip: ~${escapeHtml(estXferStr)}</div>`
+          ? `<div class="time-sub" style="color:var(--accent);font-weight:700;">Est. trip: ~${escapeHtml(estXferStr)}</div>`
           : '';
         const estArrPart = (estXfer && typeof estXfer.estArrMins === 'number')
           ? ` &bull; Est. arrival: ~${escapeHtml(fmtMins(estXfer.estArrMins))}`
@@ -1787,15 +1836,15 @@ function initBusFinder() {
           <div class="trip-card">
             <div class="trip-time-box">
               <div class="dep-time">${escapeHtml(item.depTime)}</div>
-              <div class="time-sub">Last leg: ${escapeHtml(lastTimeLabel)}</div>
               ${estXferHtml}
+              <div class="time-sub">Last leg: ${escapeHtml(lastTimeLabel)}</div>
             </div>
             <div class="trip-main">
               <div class="route-headline">
                 <span>${pathCities.map(c => escapeHtml(c)).join(' &rarr; ')}</span>
                 <span class="badge b-transfer">${transferBadgeText}</span>
               </div>
-              <div class="route-sub">${legsBreakdown}</div>
+              ${legsBreakdownHtml}
               ${connDiffLine}
               <div class="route-notes">${spanNote}</div>
             </div>
@@ -1864,7 +1913,7 @@ function initBusFinder() {
     minBuffer.value = '0';
     keywordInput.value = '';
     includeVia.checked = true;
-    sortSelect.value = 'best_overall';
+    sortSelect.value = 'duration_asc';
     activeMode = 'all';
     modeTabs.querySelectorAll('.pill-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === 'all'));
     refresh();
