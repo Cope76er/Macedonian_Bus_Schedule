@@ -529,13 +529,39 @@
     color: var(--accent);
     margin-top: 3px;
   }
+  .conn-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    margin-top: 6px;
+  }
+  .conn-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .conn-chip strong {
+    color: var(--primary);
+  }
+  .conn-chip.tight {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+  }
 
 </style>
 </head>
 <body>
 <header>
   <h1>North Macedonia Bus Schedule Finder</h1>
-  <p>Pick your starting city, destination, and day of the week to see direct buses, through-buses, and same-day connections &bull; 1,526 North Macedonia routes &bull; Updated Dec 5, 2026</p>
+  <p>Pick your starting city, destination, and day of the week to see direct buses, through-buses, and same-day connections &bull; 1,526 North Macedonia routes &bull; Updated Dec 6, 2026</p>
   <p style="margin-top:6px;font-size:0.82rem;color:#fde68a;">Note: Bus timetables and carrier runs can change&mdash;always confirm departure times and operating days at the station or with the carrier before traveling.</p>
 </header>
 
@@ -654,6 +680,7 @@
         </label>
       </div>
     </div>
+    <div id="activeFiltersBar" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;font-size:0.82rem;color:#334155;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;"></div>
   </div>
 
   <div id="glanceBanner" style="display:none;background:#fff;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;margin-top:14px;box-shadow:0 1px 4px rgba(15,23,42,0.04);font-size:0.88rem;"></div>
@@ -1119,6 +1146,9 @@ function initBusFinder() {
             if (!toCity || toCity === fromCity) continue;
             const rawAlight = getStopTimeMins(s, toCity);
             const alightMins = rawAlight !== null ? rawAlight : (boardMins !== null ? boardMins + estimateLegMinutes(fromCity, toCity) : null);
+            // For Talbi Tours, only allow boarding/alighting at major station hubs (Kočani, Štip, Veles, Skopje, Delčevo)
+            const talbiStations = new Set(["Kočani", "Štip", "Veles", "Skopje", "Delčevo"]);
+            if (s.c === "Talbi Tours" && (!talbiStations.has(fromCity) || !talbiStations.has(toCity))) continue;
             if (!edgesByFrom[fromCity]) edgesByFrom[fromCity] = [];
             edgesByFrom[fromCity].push({
               trip: s,
@@ -1133,10 +1163,71 @@ function initBusFinder() {
         }
       });
 
-      const seenChainKeys = new Set();
+      function extractEarliestNoteStopTime(notesStr, fallbackTime) {
+        const str = String(notesStr || '');
+        const matches = [...str.matchAll(/([A-Za-zČĆŠĐŽčćšđžА-Яа-яЉЊЌЃЏЅа-яё.\s\-]+?)\s*\((\d{1,2}:\d{2})\)/g)];
+        if (matches.length > 0) {
+          return { origin: matches[0][1].trim(), startTime: matches[0][2].trim() };
+        }
+        const origMatch = str.match(/originates\s+([^;\)\|]+?)\s+(\d{1,2}:\d{2})/i);
+        if (origMatch) {
+          return { origin: origMatch[1].trim(), startTime: origMatch[2].trim() };
+        }
+        return null;
+      }
 
-      // Recursive DFS to chain 2 to 4 real bus legs without revisiting cities or reusing the same bus ID
-      function searchChains(currentCity, visitedCities, usedTripIds, chosenEdges) {
+      function computeRunSig(s) {
+        const viaList = Array.isArray(s.v) ? s.v : [];
+        const fullStops = [s.o, ...viaList, s.d].filter(Boolean);
+        let lineOrigin = s.o || '';
+        let lineStart = s.t || '';
+        const noteInfo = extractEarliestNoteStopTime(s.n, s.t);
+        if (noteInfo) {
+          lineOrigin = noteInfo.origin;
+          lineStart = noteInfo.startTime;
+        } else if (fullStops.length > 0) {
+          const firstStopTime = getStopTimeMins(s, fullStops[0]);
+          if (firstStopTime !== null) {
+            lineStart = fmtMins(firstStopTime);
+          }
+        }
+        return [
+          s.c || '',
+          lineOrigin,
+          lineStart,
+          s.mf || '',
+          s.sat || '',
+          s.sun || ''
+        ].join('::');
+      }
+
+      function isSameCorridorSameCarrier(prevTrip, nextTrip, hubCity) {
+        if (!prevTrip || !nextTrip || prevTrip.c !== nextTrip.c) return false;
+        const stopsA = [prevTrip.o, ...(Array.isArray(prevTrip.v) ? prevTrip.v : []), prevTrip.d];
+        const stopsB = [nextTrip.o, ...(Array.isArray(nextTrip.v) ? nextTrip.v : []), nextTrip.d];
+        const idxA = stopsA.indexOf(hubCity);
+        const idxB = stopsB.indexOf(hubCity);
+        if (idxA === -1 || idxB === -1) return false;
+        // If both rows belong to the same forward bus line (same direction through hubCity), do not transfer onto it at hubCity
+        const sharedBefore = stopsA.slice(0, idxA).some(st => stopsB.slice(0, idxB).includes(st));
+        const sharedAfter = stopsA.slice(idxA + 1).some(st => stopsB.slice(idxB + 1).includes(st));
+        return sharedBefore || sharedAfter;
+      }
+
+      const runSigByTripId = new Map();
+      SCHEDULES.forEach(s => {
+        runSigByTripId.set(s.id, computeRunSig(s));
+      });
+
+      const seenChainKeys = new Set();
+      let searchSteps = 0;
+      const MAX_SEARCH_STEPS = 80000;
+
+      // Recursive DFS to chain real bus legs without revisiting cities or reusing the same physical bus run
+      function searchChains(currentCity, visitedCities, usedTripIds, usedRunSigs, chosenEdges) {
+        if (searchSteps >= MAX_SEARCH_STEPS) return;
+        searchSteps++;
+
         const transfersCount = chosenEdges.length - 1;
 
         if (currentCity === dVal && transfersCount >= 1) {
@@ -1148,6 +1239,18 @@ function initBusFinder() {
           if (!matchesTab) return;
 
           const hubs = chosenEdges.slice(0, -1).map(e => e.to);
+          const talbiStations = new Set(["Kočani", "Štip", "Veles", "Skopje", "Delčevo"]);
+          let invalidTalbiTransfer = false;
+          for (let hIdx = 0; hIdx < chosenEdges.length - 1; hIdx++) {
+            const hubCity = chosenEdges[hIdx].to;
+            const eA = chosenEdges[hIdx];
+            const eB = chosenEdges[hIdx + 1];
+            if ((eA.trip.c === "Talbi Tours" || eB.trip.c === "Talbi Tours") && !talbiStations.has(hubCity)) {
+              invalidTalbiTransfer = true;
+              break;
+            }
+          }
+          if (invalidTalbiTransfer) return;
           if (hub1Val && hubs[0] !== hub1Val) return;
           if (hub2Val && hubs[1] !== hub2Val) return;
 
@@ -1159,7 +1262,6 @@ function initBusFinder() {
           const totalSpan = lastEdge.boardMins - firstEdge.boardMins;
           if (maxDur > 0 && totalSpan > maxDur) return;
 
-          // Compute minimum transfer gap across connection points
           let minConnGap = Infinity;
           for (let idx = 0; idx < chosenEdges.length - 1; idx++) {
             const eA = chosenEdges[idx];
@@ -1206,19 +1308,21 @@ function initBusFinder() {
 
         const nextEdges = edgesByFrom[currentCity] || [];
         const prevEdge = chosenEdges[chosenEdges.length - 1];
-        // Require known arrival + minGap, or at least max(35 min, minGap) after previous boarding if arrival time isn't listed
         const prevArrival = prevEdge.alightMins !== null
           ? prevEdge.alightMins
           : (prevEdge.boardMins !== null ? prevEdge.boardMins + estimateLegMinutes(prevEdge.from, prevEdge.to) : null);
         const minWait = prevEdge.alightMins !== null ? minGap : Math.max(15, minGap);
         const earliestNextBoard = prevArrival !== null ? (prevArrival + minWait) : (prevEdge.boardMins + Math.max(45, minGap));
 
-        // Enforce Transfer 2 city early if specified, and prune non-matching hops
-        const nextHopIdx = chosenEdges.length; // 1 means second leg (lands at hub2 or dVal)
+        const nextHopIdx = chosenEdges.length;
         let addedFromHere = 0;
         for (let i = 0; i < nextEdges.length; i++) {
+          if (searchSteps >= MAX_SEARCH_STEPS) break;
           const edge = nextEdges[i];
           if (usedTripIds.has(edge.trip.id)) continue;
+          const runSig = runSigByTripId.get(edge.trip.id) || '';
+          if (runSig && usedRunSigs.has(runSig)) continue;
+          if (isSameCorridorSameCarrier(prevEdge.trip, edge.trip, currentCity)) continue;
           if (visitedCities.has(edge.to)) continue;
           if (edge.boardMins < earliestNextBoard) continue;
           if (maxDur > 0 && (edge.boardMins - chosenEdges[0].boardMins) > maxDur) continue;
@@ -1229,11 +1333,13 @@ function initBusFinder() {
 
           visitedCities.add(edge.to);
           usedTripIds.add(edge.trip.id);
+          if (runSig) usedRunSigs.add(runSig);
           chosenEdges.push(edge);
 
-          searchChains(edge.to, visitedCities, usedTripIds, chosenEdges);
+          searchChains(edge.to, visitedCities, usedTripIds, usedRunSigs, chosenEdges);
 
           chosenEdges.pop();
+          if (runSig) usedRunSigs.delete(runSig);
           usedTripIds.delete(edge.trip.id);
           visitedCities.delete(edge.to);
 
@@ -1243,14 +1349,18 @@ function initBusFinder() {
       }
 
       const initialEdges = edgesByFrom[oVal] || [];
-      initialEdges.forEach(edge => {
-        if (!matchesTimeWindow(edge.boardMins, winVal)) return;
-        if (edge.to === dVal) return; // direct/through already handled in step 1
-        if (hub1Val && edge.to !== hub1Val) return;
+      for (let idx = 0; idx < initialEdges.length; idx++) {
+        if (searchSteps >= MAX_SEARCH_STEPS) break;
+        const edge = initialEdges[idx];
+        if (!matchesTimeWindow(edge.boardMins, winVal)) continue;
+        if (edge.to === dVal) continue;
+        if (hub1Val && edge.to !== hub1Val) continue;
         const visited = new Set([oVal, edge.to]);
         const usedTrips = new Set([edge.trip.id]);
-        searchChains(edge.to, visited, usedTrips, [edge]);
-      });
+        const initSig = runSigByTripId.get(edge.trip.id) || '';
+        const usedRuns = new Set(initSig ? [initSig] : []);
+        searchChains(edge.to, visited, usedTrips, usedRuns, [edge]);
+      }
     }
   // Deduplicate physical trips so each bus appears only once for a given From -> To segment,
     // boarding time, and operating schedule, preferring exact From-origin rows or fullest line.
@@ -1467,7 +1577,90 @@ function initBusFinder() {
     `;
   }
 
+  function renderActiveFiltersBar() {
+    const bar = document.getElementById('activeFiltersBar');
+    if (!bar) return;
+    const active = [];
+    if (daySelect.value !== 'all') active.push(`Day: ${daySelect.options[daySelect.selectedIndex].text}`);
+    if (timeWindowSelect.value) active.push(`Time: ${timeWindowSelect.options[timeWindowSelect.selectedIndex].text}`);
+    if (carrierSelect.value) active.push(`Company: ${carrierSelect.value}`);
+    if (hub1Select.value) active.push(`1st Transfer: ${hub1Select.value}`);
+    if (hub2Select.value) active.push(`2nd Transfer: ${hub2Select.value}`);
+    if (finalCarrierSelect.value) active.push(`Final Leg: ${finalCarrierSelect.value}`);
+    if (parseInt(maxTripTime.value, 10) > 0) active.push(`Max Span: ${maxTripTime.options[maxTripTime.selectedIndex].text}`);
+    if (parseInt(minBuffer.value, 10) > 0) active.push(`Min Gap: ${minBuffer.options[minBuffer.selectedIndex].text}`);
+    if (keywordInput.value.trim()) active.push(`Keyword: "${keywordInput.value.trim()}"`);
+    if (!includeVia.checked) active.push('Intermediate stops excluded');
+
+    if (active.length === 0) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+    bar.style.display = 'flex';
+    bar.innerHTML = `<div><strong>Active filters:</strong> ${active.map(escapeHtml).join(' &bull; ')}</div><button type="button" class="btn-lite" id="clearFiltersInlineBtn" style="padding:3px 9px;font-size:0.76rem;">Clear Filters</button>`;
+    const clearBtn = document.getElementById('clearFiltersInlineBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        daySelect.value = 'all';
+        timeWindowSelect.value = '';
+        carrierSelect.value = '';
+        hub1Select.value = '';
+        hub2Select.value = '';
+        finalCarrierSelect.value = '';
+        maxTripTime.value = '0';
+        minBuffer.value = '0';
+        keywordInput.value = '';
+        includeVia.checked = true;
+        refresh();
+      });
+    }
+  }
+
+  function getEstimatedTripInfo(item) {
+    if (!item) return null;
+    if (item.type === 'direct' || item.type === 'nochange') {
+      if (typeof item.boardMins === 'number' && isFinite(item.boardMins) &&
+          typeof item.alightMins === 'number' && isFinite(item.alightMins) &&
+          item.alightMins > item.boardMins && (item.alightMins - item.boardMins) < 1440) {
+        const diff = item.alightMins - item.boardMins;
+        return { mins: diff, isApprox: Boolean(item.isViaBoard || item.isViaAlight) };
+      }
+      const stops = [item.displayFrom, ...(Array.isArray(item.segmentVia) ? item.segmentVia : []), item.displayTo].filter(Boolean);
+      let sumMins = 0;
+      if (stops.length >= 2) {
+        for (let i = 0; i < stops.length - 1; i++) {
+          sumMins += estimateLegMinutes(stops[i], stops[i + 1]);
+        }
+      } else {
+        sumMins = estimateLegMinutes(item.displayFrom, item.displayTo);
+      }
+      if (sumMins > 0) {
+        return { mins: sumMins, isApprox: true };
+      }
+      return null;
+    } else {
+      const edges = Array.isArray(item.edges) ? item.edges : [];
+      if (!edges.length) return null;
+      const firstEdge = edges[0];
+      const lastEdge = edges[edges.length - 1];
+      if (typeof firstEdge.boardMins !== 'number' || !isFinite(firstEdge.boardMins)) return null;
+      const lastDep = (typeof lastEdge.boardMins === 'number' && isFinite(lastEdge.boardMins))
+        ? lastEdge.boardMins
+        : firstEdge.boardMins;
+      const lastLegMins = (typeof lastEdge.alightMins === 'number' && isFinite(lastEdge.alightMins) && lastEdge.alightMins > lastDep)
+        ? (lastEdge.alightMins - lastDep)
+        : estimateLegMinutes(lastEdge.from, lastEdge.to);
+      const estTotal = (lastDep + lastLegMins) - firstEdge.boardMins;
+      if (estTotal > 0 && estTotal < 1440) {
+        return { mins: estTotal, isApprox: true, estArrMins: lastDep + lastLegMins };
+      }
+      return null;
+    }
+  }
+
   function renderResults() {
+    renderActiveFiltersBar();
     renderGlanceBanner();
     const slice = currentResults.slice(0, visibleLimit);
     summaryText.textContent = `Showing ${slice.length} of ${currentResults.length} matching option${currentResults.length === 1 ? '' : 's'}`;
@@ -1509,11 +1702,18 @@ function initBusFinder() {
             ? `<div class="route-notes" style="color:var(--warn-text);">Departure time at ${escapeHtml(item.displayFrom)} is not listed (origin ${escapeHtml(s.o)} departs ${escapeHtml(s.t)}).</div>`
             : '');
 
+        const estDirect = getEstimatedTripInfo(item);
+        const estDirectStr = estDirect ? (formatDuration(estDirect.mins) || (estDirect.mins + 'm')) : '';
+        const estDirectHtml = estDirectStr
+          ? `<div class="time-sub" style="color:var(--accent);font-weight:600;">Est. trip: ${estDirect.isApprox ? '~' : ''}${escapeHtml(estDirectStr)}</div>`
+          : '';
+
         return `
           <div class="trip-card">
             <div class="trip-time-box">
               <div class="dep-time">${escapeHtml(item.depTime)}</div>
               <div class="time-sub">${escapeHtml(s.c)}</div>
+              ${estDirectHtml}
             </div>
             <div class="trip-main">
               <div class="route-headline">
@@ -1545,14 +1745,50 @@ function initBusFinder() {
           return `Leg ${i + 1}: ${escapeHtml(e.from)}→${escapeHtml(e.to)} (${escapeHtml(e.trip.c)} ${escapeHtml(tStr)})`;
         }).join(' &bull; ');
 
+        const connChips = [];
+        for (let idx = 0; idx < edges.length - 1; idx++) {
+          const eA = edges[idx];
+          const eB = edges[idx + 1];
+          const nextTimeStr = eB.isViaBoard ? `~${fmtMins(eB.boardMins)}` : eB.trip.t;
+          let waitText = '';
+          let isTight = false;
+          if (typeof eA.alightMins === 'number' && isFinite(eA.alightMins) && typeof eB.boardMins === 'number' && isFinite(eB.boardMins)) {
+            const diff = eB.boardMins - eA.alightMins;
+            if (diff >= 0 && diff < 1440) {
+              const durStr = formatDuration(diff) || (diff + 'm');
+              waitText = ` (${durStr} wait)`;
+              if (diff < 25) isTight = true;
+            }
+          }
+          const chipClass = isTight ? 'conn-chip tight' : 'conn-chip';
+          connChips.push(`<span class="${chipClass}"><strong>${escapeHtml(eA.to)}</strong> next ${escapeHtml(nextTimeStr)}${escapeHtml(waitText)}</span>`);
+        }
+
+        const connDiffLine = connChips.length
+          ? `<div class="conn-strip">${connChips.join('')}</div>`
+          : '';
+
+        const estXfer = getEstimatedTripInfo(item);
+        const estXferStr = estXfer ? (formatDuration(estXfer.mins) || (estXfer.mins + 'm')) : '';
+        const estXferHtml = estXferStr
+          ? `<div class="time-sub" style="color:var(--accent);font-weight:600;">Est. trip: ~${escapeHtml(estXferStr)}</div>`
+          : '';
+        const estArrPart = (estXfer && typeof estXfer.estArrMins === 'number')
+          ? ` &bull; Est. arrival: ~${escapeHtml(fmtMins(estXfer.estArrMins))}`
+          : '';
+
         const lastTimeLabel = lastEdge.isViaBoard ? `~${fmtMins(lastEdge.boardMins)}` : lastEdge.trip.t;
-        const spanNote = `Starts ${escapeHtml(item.depTime)}, final leg departs ${escapeHtml(lastEdge.from)} at ${escapeHtml(lastTimeLabel)} (${formatDuration(item.totalMins)} span).`;
+        const gapPart = (typeof item.gapMins === 'number' && isFinite(item.gapMins) && item.gapMins >= 0 && item.gapMins < 1440)
+          ? ` &bull; Min connection gap: ${escapeHtml(formatDuration(item.gapMins) || (item.gapMins + 'm'))}`
+          : '';
+        const spanNote = `Starts ${escapeHtml(item.depTime)}, final leg departs ${escapeHtml(lastEdge.from)} at ${escapeHtml(lastTimeLabel)} (${formatDuration(item.totalMins)} span to last bus${estArrPart}${gapPart}).`;
 
         return `
           <div class="trip-card">
             <div class="trip-time-box">
               <div class="dep-time">${escapeHtml(item.depTime)}</div>
               <div class="time-sub">Last leg: ${escapeHtml(lastTimeLabel)}</div>
+              ${estXferHtml}
             </div>
             <div class="trip-main">
               <div class="route-headline">
@@ -1560,6 +1796,7 @@ function initBusFinder() {
                 <span class="badge b-transfer">${transferBadgeText}</span>
               </div>
               <div class="route-sub">${legsBreakdown}</div>
+              ${connDiffLine}
               <div class="route-notes">${spanNote}</div>
             </div>
             <div class="trip-right">
