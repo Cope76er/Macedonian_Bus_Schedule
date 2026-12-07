@@ -619,32 +619,6 @@
   }
 
 
-  .quick-routes-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px dashed #e2e8f0;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .quick-chip {
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: var(--primary);
-    border-radius: 999px;
-    padding: 3px 10px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .quick-chip:hover {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   .gui-legend {
     font-size: 0.78rem;
     color: var(--muted);
@@ -789,14 +763,6 @@
       </div>
     </div>
     <div id="activeFiltersBar" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #e2e8f0;font-size:0.82rem;color:#334155;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;"></div>
-    <div id="quickRoutesBar" class="quick-routes-bar">
-      <span><strong>Quick routes:</strong></span>
-      <button type="button" class="quick-chip" data-from="Kočani" data-to="Skopje">Kočani &rarr; Skopje</button>
-      <button type="button" class="quick-chip" data-from="Kočani" data-to="Demir Kapija">Kočani &rarr; Demir Kapija</button>
-      <button type="button" class="quick-chip" data-from="Skopje" data-to="Ohrid">Skopje &rarr; Ohrid</button>
-      <button type="button" class="quick-chip" data-from="Štip" data-to="Skopje">Štip &rarr; Skopje</button>
-      <button type="button" class="quick-chip" data-from="Bitola" data-to="Skopje">Bitola &rarr; Skopje</button>
-    </div>
   </div>
 
   <div id="glanceBanner" style="display:none;background:#fff;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;margin-top:14px;box-shadow:0 1px 4px rgba(15,23,42,0.04);font-size:0.88rem;"></div>
@@ -2117,16 +2083,6 @@ function renderResults() {
   });
 
 
-  const quickRoutesBar = document.getElementById('quickRoutesBar');
-  if (quickRoutesBar) {
-    quickRoutesBar.addEventListener('click', e => {
-      const chip = e.target.closest('.quick-chip');
-      if (!chip) return;
-      originSelect.value = chip.dataset.from || '';
-      destSelect.value = chip.dataset.to || '';
-      refresh();
-    });
-  }
 
   refresh();
   } catch (err) {
