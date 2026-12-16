@@ -1488,7 +1488,7 @@ const TRANSFER_HUBS = new Set([
         if (item.type === 'direct' || item.type === 'nochange') {
           const leg = (item.legs && item.legs[0]) || {};
           const hasKnownTime = item.depMins !== null && item.depMins !== undefined && item.depMins !== 9999;
-          const timeBucket = hasKnownTime ? Math.round(item.depMins / 15) : 'unknown_time';
+          const timeBucket = hasKnownTime ? Math.round(item.depMins / 20) : 'unknown_time';
           const daySig = `${leg.mf || ''}|${leg.sat || ''}|${leg.sun || ''}`;
           return [
             'phys_trip',
@@ -1505,10 +1505,8 @@ const TRANSFER_HUBS = new Set([
           const edgeSig = item.edges.map((e, idx) => {
             const c = ((e.trip && e.trip.c) || '').trim().toLowerCase();
             const bMins = (e.boardMins !== null && e.boardMins !== undefined) ? e.boardMins : parseMinutes(e.trip && e.trip.t);
-            // Use a 20-minute window for subsequent transfer legs so ~10:30 and 10:35 collapse reliably
-            // without merging genuinely separate departures.
-            const bucketSize = idx === 0 ? 15 : 20;
-            const tBucket = (bMins !== null && bMins !== undefined && bMins !== 9999) ? Math.floor(bMins / bucketSize) : 'na';
+            const bucketSize = idx === 0 ? 15 : 25;
+            const tBucket = (bMins !== null && bMins !== undefined && bMins !== 9999) ? Math.round(bMins / bucketSize) : 'na';
             return `${String(e.from || '').trim().toLowerCase()}>${String(e.to || '').trim().toLowerCase()}@${tBucket}[${c}]`;
           }).join('|');
           return ['xfer_trip', edgeSig, daySig].join('::');
