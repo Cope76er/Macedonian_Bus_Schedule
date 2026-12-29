@@ -79,6 +79,35 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+  .day-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .day-label-row label {
+    margin-bottom: 0;
+  }
+  .day-toggle-btn {
+    border: 1px solid var(--border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+  .day-toggle-btn:hover {
+    background: #d1ecec;
+  }
+  .day-toggle-btn.is-any {
+    background: #f1f5f9;
+    color: var(--muted);
+  }
   select, input[type="text"] {
     width: 100%;
     padding: 10px 12px;
@@ -566,6 +595,42 @@
     color: var(--accent);
     margin-top: 3px;
   }
+  .card-contact-line a.tel-link,
+  .contact-detail a.tel-link {
+    color: var(--accent);
+    font-weight: 700;
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(13, 115, 119, 0.45);
+  }
+  .card-contact-line a.tel-link:hover,
+  .contact-detail a.tel-link:hover {
+    text-decoration: underline;
+  }
+  .copy-phone-btn {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--primary);
+    border-radius: 5px;
+    padding: 0 5px;
+    margin-left: 3px;
+    font-size: 0.69rem;
+    font-weight: 700;
+    line-height: 1.35;
+    cursor: pointer;
+    vertical-align: baseline;
+  }
+  .copy-phone-btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .copy-phone-btn.copied {
+    background: var(--ok-bg);
+    border-color: var(--ok-text);
+    color: var(--ok-text);
+  }
   .carrier-pill {
     display: inline-flex;
     align-items: center;
@@ -689,7 +754,7 @@
 <header>
   <div style="max-width:1120px;margin:0 auto;">
     <h1>North Macedonia Bus Schedule Finder</h1>
-    <p style="margin:3px 0 0;font-size:0.85rem;color:#cbd5e1;">Dec 18, 2026 &bull; 10:58 CET &bull; v118</p>
+    <p style="margin:3px 0 0;font-size:0.85rem;color:#cbd5e1;">Dec 29, 2026 &bull; 10:04 CET &bull; v125</p>
     <div style="margin-top:8px;padding:8px 12px;background:rgba(254,243,199,0.14);border-left:4px solid #f59e0b;border-radius:6px;font-size:0.84rem;color:#fef3c7;line-height:1.4;">
       <strong>&#9888; Always confirm before traveling:</strong> Schedules, operating days, and times marked <strong>~</strong> (estimated) can change without notice&mdash;verify directly with the bus company or bus station before your trip.
     </div>
@@ -700,7 +765,7 @@
   try {
     const p = document.querySelector('header p');
     if (!p) return;
-    p.innerHTML = 'Dec 18, 2026 &bull; 10:58 CET &bull; v118';
+    p.innerHTML = 'Dec 29, 2026 &bull; 10:04 CET &bull; v125';
   } catch (_) {}
 })();
 </script>
@@ -722,7 +787,10 @@
         </select>
       </div>
       <div class="field">
-        <label for="daySelect">Day</label>
+        <div class="day-label-row">
+          <label for="daySelect">Day</label>
+          <button type="button" id="dayToggleBtn" class="day-toggle-btn" title="Toggle between today (Skopje time) and Any Day">Any Day</button>
+        </div>
         <select id="daySelect">
           <option value="all">Any Day</option>
           <option value="monfri">Monday – Friday</option>
@@ -863,6 +931,36 @@
 <script>
 const CARRIER_CONTACTS = {"Amigo": {"phones": [], "sites": []}, "Andon Kompani": {"phones": ["078/266-763"], "sites": []}, "Burim Trejd": {"phones": [], "sites": []}, "DOOEL Vakčare": {"phones": ["044/339-130"], "sites": []}, "DPTUT-Stefani": {"phones": [], "sites": []}, "Dajo Turs": {"phones": ["034/611/003", "043/361-744", "071/354/467"], "sites": []}, "Deka": {"phones": [], "sites": []}, "Deluks": {"phones": [], "sites": []}, "Durmo Tours": {"phones": ["+389 42 217 370", "+389 70 215 507"], "sites": ["durmotours.com.mk/en/local/"]}, "Eko Tours": {"phones": ["044/339-130"], "sites": []}, "Ekstra Bus": {"phones": ["043/400-111"], "sites": []}, "Euro Bus Struga": {"phones": ["+389 46 787 312", "+389 70 394 815", "+389 71 305 472"], "sites": []}, "Euro Turist": {"phones": ["044/339-130"], "sites": []}, "Eurolinija": {"phones": ["070 212 763", "071 399 503"], "sites": []}, "FLEXGO": {"phones": ["078 660 990"], "sites": []}, "File Turs": {"phones": [], "sites": []}, "Galeb Ohrid": {"phones": ["+389 46 260 339", "+389 71 231 240"], "sites": ["galeb.mk/en/trips"]}, "Gjoko Trans": {"phones": [], "sites": []}, "Hisari": {"phones": ["075/499-994"], "sites": []}, "Joco Turs": {"phones": ["+389 31 421 426", "+389 31 429 426", "+389 71 376 426"], "sites": []}, "Klasik Kompani": {"phones": [], "sites": []}, "Lasta Turs": {"phones": ["+389 70 646 513", "+389 71 263 705"], "sites": []}, "Makedonija Soobrakaj": {"phones": ["+389 2 329 2155", "+389 70 222 762", "+389 2 329 8967"], "sites": []}, "Mamli Travel": {"phones": [], "sites": []}, "Metro Trans": {"phones": ["044/339-130"], "sites": []}, "Pan Promet": {"phones": [], "sites": []}, "Proleter Kr. Palanka": {"phones": ["+389 31 375 033", "+389 78 222 772"], "sites": []}, "Rama Turs": {"phones": [], "sites": []}, "Rined Strumica": {"phones": ["+389 70 678 613"], "sites": []}, "Roman Prilep": {"phones": [], "sites": []}, "Rule Turs": {"phones": ["044/339-130"], "sites": ["ruleturs.mk/routes"]}, "Strumica Ekspres": {"phones": ["034/346-030", "034/326-684", "034/345-047"], "sites": []}, "Talbi Tours": {"phones": ["+389 75 672 555"], "sites": []}, "Tasim Travel": {"phones": ["071 331 380", "077 685 486"], "sites": []}, "Transbalkan": {"phones": ["+389 34 213 257"], "sites": []}, "Transkop Bitola": {"phones": ["+389 47 231 192", "047 231 420", "076 436 555"], "sites": ["transkop.mk/time-table"]}, "martinoski": {"phones": ["071 322 333"], "sites": []}, "mat trans": {"phones": [], "sites": []}, "ŠTUZ Kumanovo": {"phones": ["+389 31 411 353", "+389 31 431 353"], "sites": ["stuz.com.mk"]}, "Simeonidis": {"phones": [], "sites": []}, "Balkan Tours": {"phones": [], "sites": []}, "Biser Prom": {"phones": [], "sites": []}, "Chikri Trejd": {"phones": [], "sites": []}, "Dora Turist": {"phones": [], "sites": []}, "Fikret Turizam": {"phones": [], "sites": []}, "Ganikj Ekskluziv": {"phones": [], "sites": []}, "Gazmend Turs": {"phones": [], "sites": []}, "Halis Travel": {"phones": [], "sites": []}, "JP Gradski Prevoz Kavadarci": {"phones": [], "sites": []}, "Oli Travel": {"phones": [], "sites": []}, "Omega 2006": {"phones": [], "sites": []}, "Radika Prevoz": {"phones": [], "sites": []}, "Reis-K": {"phones": [], "sites": []}, "Roz Rub Trans": {"phones": [], "sites": []}, "Sechkov Kompani": {"phones": [], "sites": []}, "Sprija": {"phones": [], "sites": []}, "T-Stefani": {"phones": [], "sites": []}, "Timo Trans": {"phones": [], "sites": []}};
 
+function normalizeTelHref(phoneStr) {
+  let digits = String(phoneStr || '').replace(/[^0-9+]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = '+' + digits.slice(2);
+  return 'tel:' + digits;
+}
+
+function renderPhoneHtml(phoneStr) {
+  const raw = String(phoneStr || '').trim();
+  const href = normalizeTelHref(raw);
+  const escRaw = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escAttr = raw.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const link = href ? `<a class="tel-link" href="${href}">${escRaw}</a>` : escRaw;
+  return `${link}<button type="button" class="copy-phone-btn" data-copy-phone="${escAttr}" title="Copy phone number">Copy</button>`;
+}
+
+function formatCarrierContactHtml(carrierName) {
+  const info = CARRIER_CONTACTS[carrierName];
+  if (!info) return '';
+  const parts = [];
+  if (info.phones && info.phones.length) {
+    parts.push('Tel: ' + info.phones.map(renderPhoneHtml).join(', '));
+  }
+  if (info.sites && info.sites.length) {
+    const safeSites = info.sites.map(s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+    parts.push(safeSites.join(', '));
+  }
+  return parts.join(' &bull; ');
+}
+
 function formatCarrierContactShort(carrierName) {
   const info = CARRIER_CONTACTS[carrierName];
   if (!info) return '';
@@ -888,6 +986,50 @@ function initBusFinder() {
   const originSelect = document.getElementById('originSelect');
   const destSelect = document.getElementById('destSelect');
   const daySelect = document.getElementById('daySelect');
+  const dayToggleBtn = document.getElementById('dayToggleBtn');
+
+  function getTodaySkopjeInfo() {
+    try {
+      const weekday = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Skopje',
+        weekday: 'short'
+      }).format(new Date());
+      if (weekday === 'Sat') return { value: 'sat', label: 'Sat' };
+      if (weekday === 'Sun') return { value: 'sun', label: 'Sun' };
+      return { value: 'monfri', label: weekday };
+    } catch (_) {
+      const d = new Date().getDay();
+      if (d === 6) return { value: 'sat', label: 'Sat' };
+      if (d === 0) return { value: 'sun', label: 'Sun' };
+      return { value: 'monfri', label: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d] };
+    }
+  }
+
+  const TODAY_MK = getTodaySkopjeInfo();
+  daySelect.value = TODAY_MK.value;
+
+  function syncDayToggleBtn() {
+    if (!dayToggleBtn) return;
+    if (daySelect.value === 'all') {
+      dayToggleBtn.textContent = `Today (${TODAY_MK.label})`;
+      dayToggleBtn.classList.add('is-any');
+      dayToggleBtn.title = `Switch to today in Europe/Skopje (${TODAY_MK.label})`;
+    } else {
+      dayToggleBtn.textContent = 'Any Day';
+      dayToggleBtn.classList.remove('is-any');
+      dayToggleBtn.title = 'Show schedules for any day of the week';
+    }
+  }
+  syncDayToggleBtn();
+
+  if (dayToggleBtn) {
+    dayToggleBtn.addEventListener('click', () => {
+      daySelect.value = (daySelect.value === 'all') ? TODAY_MK.value : 'all';
+      syncDayToggleBtn();
+      render();
+    });
+  }
+  daySelect.addEventListener('change', syncDayToggleBtn);
   const swapBtn = document.getElementById('swapBtn');
   const modeTabs = document.getElementById('modeTabs');
   const toggleMoreBtn = document.getElementById('toggleMoreBtn');
@@ -975,19 +1117,58 @@ function initBusFinder() {
 
   const sortAlpha = (a, b) => a.localeCompare(b, 'mk');
 
-  Array.from(originsSet).sort(sortAlpha).forEach(city => {
-    const opt = document.createElement('option');
-    opt.value = city;
-    opt.textContent = city;
-    originSelect.appendChild(opt);
+  const routeCounts = new Map();
+  SCHEDULES.forEach(s => {
+    const seen = new Set();
+    if (s.o) seen.add(s.o);
+    if (s.d) seen.add(s.d);
+    if (Array.isArray(s.v)) {
+      s.v.forEach(stop => { if (stop) seen.add(stop); });
+    }
+    seen.forEach(city => {
+      routeCounts.set(city, (routeCounts.get(city) || 0) + 1);
+    });
   });
 
-  Array.from(destsSet).sort(sortAlpha).forEach(city => {
-    const opt = document.createElement('option');
-    opt.value = city;
-    opt.textContent = city;
-    destSelect.appendChild(opt);
-  });
+  function populateCityDropdown(selectEl, citySet) {
+    const allCities = Array.from(citySet);
+    const isSubStop = name => name === 'Soboren Hram' || name.includes('—') || name.includes('–') || name.includes('(') || name.includes(')');
+    const ranked = allCities.filter(c => !isSubStop(c)).sort((a, b) => {
+      if (a === 'Skopje' && b !== 'Skopje') return -1;
+      if (b === 'Skopje' && a !== 'Skopje') return 1;
+      const diff = (routeCounts.get(b) || 0) - (routeCounts.get(a) || 0);
+      if (diff !== 0) return diff;
+      return sortAlpha(a, b);
+    });
+    const majorHubs = ranked.slice(0, 15);
+    const majorSet = new Set(majorHubs);
+    const otherCities = allCities.filter(c => !majorSet.has(c)).sort(sortAlpha);
+
+    const hubGroup = document.createElement('optgroup');
+    hubGroup.label = 'Major Hubs';
+    majorHubs.forEach(city => {
+      const opt = document.createElement('option');
+      opt.value = city;
+      opt.textContent = city;
+      hubGroup.appendChild(opt);
+    });
+    selectEl.appendChild(hubGroup);
+
+    if (otherCities.length) {
+      const otherGroup = document.createElement('optgroup');
+      otherGroup.label = 'All Other Cities & Stops (A–Z)';
+      otherCities.forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city;
+        opt.textContent = city;
+        otherGroup.appendChild(opt);
+      });
+      selectEl.appendChild(otherGroup);
+    }
+  }
+
+  populateCityDropdown(originSelect, originsSet);
+  populateCityDropdown(destSelect, destsSet);
 
   Array.from(carriersSet).sort(sortAlpha).forEach(car => {
     const opt = document.createElement('option');
@@ -1039,7 +1220,7 @@ const TRANSFER_HUBS = new Set([
     const names = Object.keys(CARRIER_CONTACTS).sort(sortAlpha);
     contactModalBody.innerHTML = names.map(name => {
       const info = CARRIER_CONTACTS[name] || {};
-      const phones = (info.phones && info.phones.length) ? 'Tel: ' + info.phones.join(', ') : '';
+      const phones = (info.phones && info.phones.length) ? 'Tel: ' + info.phones.map(renderPhoneHtml).join(', ') : '';
       const sites = (info.sites && info.sites.length)
         ? info.sites.map(u => `<a href="https://${escapeHtml(u.replace(/^https?:\/\/+/i, ''))}" target="_blank" rel="noopener">${escapeHtml(u)}</a>`).join(', ')
         : '';
@@ -1764,6 +1945,7 @@ const TRANSFER_HUBS = new Set([
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         daySelect.value = 'all';
+        syncDayToggleBtn();
         timeWindowSelect.value = '';
         carrierSelect.value = '';
         hub1Select.value = '';
@@ -2109,7 +2291,7 @@ function renderResults() {
               ${midRouteTimeNote}
               <div class="route-notes"><strong>Bus line:</strong> ${escapeHtml(s.o)} (${escapeHtml(s.t)}) &rarr; ${escapeHtml(s.d)}${s.n ? ` &bull; ${escapeHtml(s.n)}` : ''}</div>
               <button type="button" class="desktop-notes-btn" onclick="const card=this.closest('.trip-card'); const open=card.classList.toggle('notes-open'); this.textContent=open?'Hide notes':'Show notes';">Show notes</button>
-              ${contactShort ? `<div class="card-contact-line">${escapeHtml(contactShort)}</div>` : ''}
+              ${formatCarrierContactHtml(s.c) ? `<div class="card-contact-line">${formatCarrierContactHtml(s.c)}</div>` : ''}
               ${hasEstimatedTime(item) ? `<div class="est-time-note">Note: Includes estimated/cross-referenced stop or trip times&mdash;confirm with carrier/station.</div>` : ''}
             </div>
             <div class="trip-right">
@@ -2276,6 +2458,7 @@ function renderResults() {
     originSelect.value = '';
     destSelect.value = '';
     daySelect.value = 'all';
+    syncDayToggleBtn();
     timeWindowSelect.value = '';
     carrierSelect.value = '';
     hub1Select.value = '';
@@ -2307,6 +2490,43 @@ if (document.readyState === 'loading') {
 } else {
   initBusFinder();
 }
+
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('.copy-phone-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const num = btn.getAttribute('data-copy-phone') || '';
+    if (!num) return;
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(num);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = num;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+    if (ok) {
+      const prev = btn.textContent;
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = prev;
+        btn.classList.remove('copied');
+      }, 1500);
+    }
+  });
 </script>
 </body>
 </html>
